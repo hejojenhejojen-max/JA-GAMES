@@ -1,0 +1,437 @@
+{
+  "entities": {
+    "StoreConfig": {
+      "title": "StoreConfig",
+      "description": "Global storefront settings and catalog metadata for JA Games.",
+      "type": "object",
+      "properties": {
+        "brandName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Store display brand name."
+        },
+        "whatsapp": {
+          "type": "string",
+          "pattern": "^[0-9]{10,15}$",
+          "minLength": 10,
+          "maxLength": 15,
+          "description": "WhatsApp phone number digits with country code."
+        },
+        "whatsappDisplay": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 30,
+          "description": "Formatted WhatsApp number for display."
+        },
+        "gamePrice": {
+          "type": "number",
+          "description": "Default price per digital game in BRL."
+        },
+        "totalGames": {
+          "type": "integer",
+          "description": "Total number of games stored in the catalog."
+        },
+        "catalogSeeded": {
+          "type": "boolean",
+          "description": "Whether the initial 455 games catalog has been persisted to Firestore."
+        },
+        "pixKey": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Store Pix key for instant QR Code generation."
+        },
+        "pixReceiverName": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Receiver name shown in Pix BR Code."
+        },
+        "pixCity": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "City shown in Pix BR Code."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last config update."
+        }
+      },
+      "required": ["brandName", "whatsapp", "whatsappDisplay", "gamePrice", "totalGames", "catalogSeeded", "updatedAt"]
+    },
+    "Game": {
+      "title": "Game",
+      "description": "Digital game product stored in the JA Games catalog.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Unique slug identifier matching document ID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Exact game title."
+        },
+        "categories": {
+          "type": "array",
+          "description": "Up to 5 genre categories for filtering."
+        },
+        "desc": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Short game description."
+        },
+        "image": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Optional HTTPS cover image URL or empty string."
+        },
+        "price": {
+          "type": "number",
+          "description": "Unit price in BRL."
+        },
+        "available": {
+          "type": "boolean",
+          "description": "Whether the game is available for purchase."
+        },
+        "order": {
+          "type": "integer",
+          "description": "Display sort order matching the original catalog."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": ["id", "name", "categories", "desc", "price", "available", "order", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Non-sensitive user profile information synced from Google Sign-In.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "User display name."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional Google avatar photo URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["ownerId", "displayName", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII document for authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the owner."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Verified Google account email."
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Optional customer WhatsApp phone number."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["ownerId", "email", "updatedAt"]
+    },
+    "CartItem": {
+      "title": "CartItem",
+      "description": "A single game entry in a user's persistent shopping cart.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the cart owner."
+        },
+        "gameId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Referenced catalog game ID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Snapshot of the game title."
+        },
+        "price": {
+          "type": "number",
+          "description": "Snapshot of the unit price in BRL."
+        },
+        "image": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Optional snapshot of the cover image URL."
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Quantity between 1 and 99."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["ownerId", "gameId", "name", "price", "quantity", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order submitted to WhatsApp from the cart.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the customer who placed the order."
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Customer display name at checkout."
+        },
+        "totalQty": {
+          "type": "integer",
+          "description": "Total number of game units in the order."
+        },
+        "totalValue": {
+          "type": "number",
+          "description": "Total order price in BRL."
+        },
+        "itemsSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Formatted multi-line summary of ordered games."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pendente", "confirmado", "entregue", "cancelado"],
+          "description": "Current fulfillment status."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["pix", "credito", "debito", "whatsapp"],
+          "description": "Payment method selected by the customer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["ownerId", "customerName", "totalQty", "totalValue", "itemsSummary", "status", "createdAt", "updatedAt"]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Line item stored under an Order subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the order owner."
+        },
+        "gameId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Game identifier."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Game title at purchase time."
+        },
+        "unitPrice": {
+          "type": "number",
+          "description": "Unit price at purchase time in BRL."
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Quantity purchased."
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "Line item subtotal in BRL."
+        }
+      },
+      "required": ["ownerId", "gameId", "name", "unitPrice", "quantity", "subtotal"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator lookup document.",
+      "type": "object",
+      "properties": {
+        "active": {
+          "type": "boolean",
+          "description": "Whether the admin account is active."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["active", "createdAt"]
+    },
+    "GameRequest": {
+      "title": "GameRequest",
+      "description": "Customer request for a game not found in the catalog, sent to support.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the customer who submitted the request."
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Customer name."
+        },
+        "gameName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Requested game title."
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["Steam", "Epic Games", "Ubisoft Connect", "EA App", "Battle.net", "Outra"],
+          "description": "Store or platform for the requested game."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional extra details like edition or DLC."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["aberto", "respondido", "concluido"],
+          "description": "Support request status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["ownerId", "customerName", "gameName", "platform", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/storeConfig/{configId}": {
+      "schema": { "$ref": "#/entities/StoreConfig" },
+      "description": "Publicly readable store settings, writable only by verified admins."
+    },
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/Game" },
+      "description": "Publicly readable catalog of JA Games digital titles, writable only by verified admins."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Non-sensitive user profile accessible to the owner and admins."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Strictly isolated PII document readable/writable only by the owner or verified admins."
+    },
+    "/users/{userId}/cart/{gameId}": {
+      "schema": { "$ref": "#/entities/CartItem" },
+      "description": "Per-user persistent shopping cart items."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders linked to ownerId, readable by owner or verified admins."
+    },
+    "/orders/{orderId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/OrderItem" },
+      "description": "Line items subcollection for each order."
+    },
+    "/gameRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/GameRequest" },
+      "description": "Support requests for games not found in the catalog."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role lookup table."
+    }
+  }
+}

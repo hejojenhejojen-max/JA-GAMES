@@ -1,0 +1,6 @@
+{
+  "name": "JA Games | Jogos Digitais",
+  "description": "Catálogo de jogos digitais JA Games com capas, busca por categoria, login com Google, carrinho sincronizado no banco de dados e finalização rápida pelo WhatsApp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

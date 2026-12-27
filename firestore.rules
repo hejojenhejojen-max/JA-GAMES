@@ -1,0 +1,292 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Shared Hardened Primitives ----------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'hejojenhejojen@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // ---------- Entity Validation Blueprints ----------
+    function isValidStoreConfig(data) {
+      return data.keys().hasAll([
+          'brandName', 'whatsapp', 'whatsappDisplay', 'gamePrice', 'totalGames', 'catalogSeeded', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'brandName', 'whatsapp', 'whatsappDisplay', 'gamePrice', 'totalGames', 'catalogSeeded',
+          'pixKey', 'pixReceiverName', 'pixCity', 'updatedAt'
+        ]) &&
+        data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 60 &&
+        data.whatsapp is string && data.whatsapp.size() >= 10 && data.whatsapp.size() <= 15 && data.whatsapp.matches('^[0-9]{10,15}$') &&
+        data.whatsappDisplay is string && data.whatsappDisplay.size() >= 8 && data.whatsappDisplay.size() <= 30 &&
+        data.gamePrice is number && data.gamePrice > 0 && data.gamePrice <= 10000 &&
+        data.totalGames is int && data.totalGames >= 0 && data.totalGames <= 5000 &&
+        data.catalogSeeded is bool &&
+        (!('pixKey' in data) || (data.pixKey is string && data.pixKey.size() <= 80)) &&
+        (!('pixReceiverName' in data) || (data.pixReceiverName is string && data.pixReceiverName.size() <= 40)) &&
+        (!('pixCity' in data) || (data.pixCity is string && data.pixCity.size() <= 30)) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidGame(data, gameId) {
+      return data.keys().hasAll([
+          'id', 'name', 'categories', 'desc', 'price', 'available', 'order', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'categories', 'desc', 'image', 'price', 'available', 'order', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == gameId && isValidId(data.id) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.categories is list && data.categories.size() >= 1 && data.categories.size() <= 5 && data.categories[0] is string && data.categories[0].size() >= 1 && data.categories[0].size() <= 60 &&
+        data.desc is string && data.desc.size() >= 1 && data.desc.size() <= 300 &&
+        (!('image' in data) || data.image == null || (data.image is string && data.image.size() <= 400)) &&
+        data.price is number && data.price > 0 && data.price <= 10000 &&
+        data.available is bool &&
+        data.order is int && data.order >= 0 && data.order <= 100000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['ownerId', 'displayName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'displayName', 'photoURL', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        (!('photoURL' in data) || data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'email', 'phone', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId == userId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidCartItem(data, userId, gameId) {
+      return data.keys().hasAll(['ownerId', 'gameId', 'name', 'price', 'quantity', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'gameId', 'name', 'price', 'image', 'quantity', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId == userId &&
+        data.gameId is string && data.gameId == gameId && isValidId(data.gameId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.price is number && data.price > 0 && data.price <= 10000 &&
+        (!('image' in data) || data.image == null || (data.image is string && data.image.size() <= 400)) &&
+        data.quantity is int && data.quantity >= 1 && data.quantity <= 99 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'ownerId', 'customerName', 'totalQty', 'totalValue', 'itemsSummary', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'customerName', 'totalQty', 'totalValue', 'itemsSummary', 'status', 'paymentMethod', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+        data.totalQty is int && data.totalQty >= 1 && data.totalQty <= 500 &&
+        data.totalValue is number && data.totalValue > 0 && data.totalValue <= 500000 &&
+        data.itemsSummary is string && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 2000 &&
+        data.status in ['pendente', 'confirmado', 'entregue', 'cancelado'] &&
+        (!('paymentMethod' in data) || data.paymentMethod in ['pix', 'credito', 'debito', 'whatsapp']) &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidOrderItem(data, itemId) {
+      return data.keys().hasAll(['ownerId', 'gameId', 'name', 'unitPrice', 'quantity', 'subtotal']) &&
+        data.keys().hasOnly(['ownerId', 'gameId', 'name', 'unitPrice', 'quantity', 'subtotal']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.gameId is string && data.gameId == itemId && isValidId(data.gameId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.unitPrice is number && data.unitPrice > 0 && data.unitPrice <= 10000 &&
+        data.quantity is int && data.quantity >= 1 && data.quantity <= 99 &&
+        data.subtotal is number && data.subtotal > 0 && data.subtotal <= 990000;
+    }
+
+    function isValidGameRequest(data) {
+      return data.keys().hasAll([
+          'ownerId', 'customerName', 'gameName', 'platform', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'customerName', 'gameName', 'platform', 'notes', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+        data.gameName is string && data.gameName.size() >= 1 && data.gameName.size() <= 120 &&
+        data.platform in ['Steam', 'Epic Games', 'Ubisoft Connect', 'EA App', 'Battle.net', 'Outra'] &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        data.status in ['aberto', 'respondido', 'concluido'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    // ---------- Store Configuration ----------
+    match /storeConfig/{configId} {
+      allow get: if isValidId(configId);
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(configId) && isValidStoreConfig(incoming());
+      allow update: if isAdmin() && isValidId(configId) && isValidStoreConfig(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'brandName', 'whatsapp', 'whatsappDisplay', 'gamePrice', 'totalGames', 'catalogSeeded',
+          'pixKey', 'pixReceiverName', 'pixCity', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // ---------- Games Catalog (Public Read, Admin Write) ----------
+    match /games/{gameId} {
+      allow get: if isValidId(gameId);
+      allow list: if resource.data.available == true || isAdmin();
+      allow create: if isAdmin() && isValidId(gameId) && isValidGame(incoming(), gameId) &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(gameId) && isValidGame(incoming(), gameId) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'categories', 'desc', 'image', 'price', 'available', 'order', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(gameId);
+    }
+
+    // ---------- User Profiles & Split PII ----------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && isValidUserProfile(incoming(), userId) && (
+        (isOwner(userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+        ) || isAdmin()
+      );
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Strictly isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isVerified() && isValidId(userId) && isValidId(docId) && isOwner(userId) &&
+          isValidUserPrivateInfo(incoming(), userId);
+        allow update: if isVerified() && isValidId(userId) && isValidId(docId) &&
+          isValidUserPrivateInfo(incoming(), userId) && (
+            (isOwner(userId) &&
+              incoming().ownerId == existing().ownerId &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'updatedAt'])
+            ) || isAdmin()
+          );
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(docId);
+      }
+
+      // Per-user persistent shopping cart
+      match /cart/{gameId} {
+        allow get: if isValidId(userId) && isValidId(gameId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isVerified() && isValidId(userId) && isValidId(gameId) && isOwner(userId) &&
+          isValidCartItem(incoming(), userId, gameId);
+        allow update: if isVerified() && isValidId(userId) && isValidId(gameId) && isOwner(userId) &&
+          isValidCartItem(incoming(), userId, gameId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().gameId == existing().gameId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'price', 'image', 'quantity', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(gameId) && isOwner(userId);
+      }
+    }
+
+    // ---------- Customer Orders ----------
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'pendente' &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(orderId) && isValidOrder(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(orderId);
+
+      // Order line items subcollection (Master Gate checks parent order)
+      match /items/{itemId} {
+        allow get: if isValidId(orderId) && isValidId(itemId) && isSignedIn() && (
+          get(/databases/$(database)/documents/orders/$(orderId)).data.ownerId == request.auth.uid ||
+          isAdmin()
+        );
+        allow list: if isSignedIn() && (
+          get(/databases/$(database)/documents/orders/$(orderId)).data.ownerId == request.auth.uid ||
+          isAdmin()
+        );
+        allow create: if isVerified() && isValidId(orderId) && isValidId(itemId) &&
+          isValidOrderItem(incoming(), itemId) &&
+          incoming().ownerId == request.auth.uid &&
+          getAfter(/databases/$(database)/documents/orders/$(orderId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(orderId) && isValidId(itemId);
+      }
+    }
+
+    // ---------- Support Game Requests ----------
+    match /gameRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(requestId) &&
+        isValidGameRequest(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'aberto' &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(requestId) && isValidGameRequest(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    // ---------- Admins Lookup ----------
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+  }
+}
